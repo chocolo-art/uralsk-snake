@@ -1,0 +1,4 @@
+*.bat -text
+*.exe binary
+*.woff2 binary
+public/maps/*.json -diff

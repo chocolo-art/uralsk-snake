@@ -1,0 +1,9 @@
+{
+  "name": "uralsk-snake",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Сетевая змейка по улицам Уральска",
+  "scripts": { "start": "node server/server.js", "test": "node --test" },
+  "dependencies": { "ws": "8.23.4" }
+}

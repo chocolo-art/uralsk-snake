@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Уральская змейка</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#16262d">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M5 24q6-14 11-6t11-9' fill='none' stroke='%23ff5a4e' stroke-width='8' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <ol id="top"></ol>
+  <canvas id="mini"></canvas>
+  <div id="feed" aria-live="polite"></div>
+  <div id="me"><b id="mass">10</b><span id="street"></span></div>
+  <button id="boost" aria-label="Ускорение"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></button>
+  <button id="mute" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path class="on" d="M16 8q3 4 0 8M19 5q5 7 0 14"/></svg></button>
+  <div id="stick" hidden><i></i></div>
+</div>
+
+<main id="home">
+  <h1>Уральская змейка</h1>
+  <form id="form">
+    <p id="result" hidden></p>
+    <div id="intro">
+      <input id="name" maxlength="14" placeholder="Твоё имя" autocomplete="off" aria-label="Твоё имя">
+      <div id="colors" role="radiogroup" aria-label="Цвет змейки"></div>
+      <div id="maps" role="radiogroup" aria-label="Район" hidden></div>
+    </div>
+    <button id="play" type="submit" disabled>Подключаюсь…</button>
+    <p id="hint">Веди пальцем, змейка плывёт следом. Кто врезался головой в чужой хвост, тот проиграл.</p>
+  </form>
+  <small id="credit">Карта: © участники OpenStreetMap, Overture Maps</small>
+</main>
+<div id="lost" hidden>Связь пропала, подключаюсь…</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

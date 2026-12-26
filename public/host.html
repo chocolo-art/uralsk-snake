@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Уральская змейка: сервер</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="fonts.css">
+<style>
+* { box-sizing: border-box; margin: 0; }
+body { min-height: 100vh; background: #16262d; color: #fff3dc; font: 500 18px/1.4 Rubik, system-ui, sans-serif; display: grid; grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); }
+aside { padding: 28px; display: flex; flex-direction: column; gap: 18px; }
+h1 { font: 800 30px/1.1 Unbounded, sans-serif; }
+#qr { background: #fff; border-radius: 20px; padding: 14px; width: 100%; max-width: 320px; } #qr svg { display: block; width: 100%; height: auto; }
+#url { font: 800 21px/1.2 Rubik, sans-serif; color: #ffc42e; overflow-wrap: anywhere; user-select: all; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: inherit; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #ffffff1c; color: inherit; cursor: pointer; }
+button[aria-pressed=true] { background: #fff3dc; color: #16262d; } :focus-visible { outline: 3px solid #fff; }
+#warn { background: #ff5a4e; color: #16262d; padding: 12px 16px; border-radius: 12px; }
+main { background: #2b414b; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; align-content: flex-start; gap: 20px; min-height: 60vh; padding: 20px; }
+canvas { max-width: min(100%, calc(100vh - 40px)); height: auto; }
+ol { background: #16262de0; border-radius: 16px; padding: 12px 18px; list-style: none; min-width: 230px; }
+li { display: flex; gap: 10px; align-items: center; } li i { width: 12px; height: 12px; border-radius: 50%; } li b { margin-left: auto; }
+[hidden] { display: none !important; }
+@media (max-width: 800px) { body { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Наведи камеру телефона</h1>
+  <div id="qr"></div>
+  <div><p>Или набери в браузере:</p><p id="url">…</p></div>
+  <p id="warn" hidden></p>
+  <div class="row" id="alts"></div>
+  <p>Телефоны должны быть в том же Wi‑Fi, что и этот компьютер. Если страница на телефоне не открывается, разреши игре доступ к сети в окне Windows.</p>
+  <div class="row" id="maps"></div>
+  <div class="row"><span>Змеек вместе с ботами:</span><button id="less" aria-label="Меньше ботов">−</button><b id="bots">8</b><button id="more" aria-label="Больше ботов">+</button></div>
+</aside>
+<main><canvas id="c"></canvas><ol id="top"></ol></main>
+<script type="module">
+import { qrcode } from './js/qrcode.mjs';
+import { COLORS } from './js/sim.js';
+import { World } from './js/world.js';
+const $ = id => document.getElementById(id), MAPS = [['center', 'Центр'], ['zachagansk', 'Зачаганск'], ['new', 'Новая часть']];
+let info, chosen = '', world = null, base = null, ws, bots = 8;
+function show(ip) {
+  chosen = ip; const url = `http://${ip}:${info.port}`; $('url').textContent = url;
+  const q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 8, scalable: true });
+  $('alts').replaceChildren(...(info.addresses.length > 1 ? info.addresses : []).map(a => { const b = document.createElement('button'); b.textContent = a.name + ': ' + a.ip; b.setAttribute('aria-pressed', a.ip === ip); b.onclick = () => show(a.ip); return b; }));
+}
+async function refresh() {
+  try { const r = await fetch('api/info'); if (!r.ok) throw 0; info = await r.json(); } catch { $('warn').hidden = false; $('warn').textContent = info ? 'Сервер остановлен. Запусти START.bat снова.' : 'Эта страница открывается только на компьютере с сервером.'; return; }
+  $('warn').hidden = info.addresses.length > 0; $('warn').textContent = 'Компьютер не в сети. Подключи его к Wi‑Fi.';
+  if (info.addresses.length && !info.addresses.some(a => a.ip === chosen)) show(info.addresses[0].ip);
+  bots = info.bots; $('bots').textContent = bots; [...$('maps').children].forEach((b, i) => b.setAttribute('aria-pressed', MAPS[i][0] === info.map));
+}
+const set = m => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'host', ...m })); setTimeout(refresh, 150); };
+MAPS.forEach(([id, t]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => set({ map: id }); $('maps').append(b); });
+$('less').onclick = () => set({ bots: Math.max(0, bots - 1) }); $('more').onclick = () => set({ bots: Math.min(12, bots + 1) });
+let chain = Promise.resolve();
+function open() {
+  ws = new WebSocket(`ws://${location.host}/ws`); ws.binaryType = 'arraybuffer'; ws.onclose = () => setTimeout(open, 1000);
+  ws.onmessage = e => { chain = chain.then(() => on(e.data)); };
+}
+async function on(d) {
+  if (typeof d !== 'string') return world?.snapshot(d, performance.now());
+  const m = JSON.parse(d);
+  if (m.t === 'state') { const map = await (await fetch(`maps/${m.map}.json`)).json(); world = new World(map, m); base = world.city.mini(1100); $('c').width = base.width; $('c').height = base.height; }
+  else if (m.t === 'ev') for (const e of m.list) e.t === 'spawn' ? world.add(e.s) : world.snakes.delete(e.id);
+}
+const g = $('c').getContext('2d'); let before = performance.now(), nextTop = 0;
+(function frame() {
+  requestAnimationFrame(frame); const t = performance.now(), dt = t - before; before = t; if (!world || world.off === null) return;
+  world.flying.length = 0; g.clearRect(0, 0, 2000, 2000); g.globalAlpha = .55; g.drawImage(base, 0, 0); g.globalAlpha = 1; g.lineCap = g.lineJoin = 'round'; const k = base.k;
+  g.fillStyle = '#ffc42e'; for (const f of world.food.values()) g.fillRect(f.x * k - 1.5, f.y * k - 1.5, 3, 3);
+  const list = [...world.snakes.values()].sort((a, b) => b.mass - a.mass);
+  for (const s of list) {
+    const p = world.path(s, t, dt); g.strokeStyle = COLORS[s.color]; g.lineWidth = 9; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i] * k, p[i + 1] * k); g.stroke();
+    if (!s.bot) { g.font = '800 20px Rubik'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#16262d'; g.fillStyle = '#fff'; g.strokeText(s.name, p[0] * k, p[1] * k - 14); g.fillText(s.name, p[0] * k, p[1] * k - 14); }
+  }
+  if (t > nextTop) { nextTop = t + 300; $('top').replaceChildren(...list.slice(0, 10).map(s => { const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), b = document.createElement('b'); i.style.background = COLORS[s.color]; n.textContent = s.name + (s.bot ? ' (бот)' : ''); b.textContent = Math.floor(s.mass); li.append(i, n, b); return li; })); }
+})();
+refresh(); setInterval(refresh, 4000); open();
+</script>
+</body>
+</html>
